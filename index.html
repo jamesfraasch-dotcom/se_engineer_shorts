@@ -172,6 +172,25 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
           <button class="btn" type="submit">Notify me</button>
         </form>
         <p id="signup-thanks" hidden style="font-weight:700;color:#7DE3D8">You're on the list. Thanks!</p>
+        <script>
+        /* Send home-page signups to Kit (the email list) and FormSubmit (backup to James's inbox).
+           Without JavaScript the form still posts to FormSubmit as before. */
+        (function(){
+          var f = document.getElementById('signup-form'); if(!f || !window.fetch || !window.FormData) return;
+          f.addEventListener('submit', function(e){
+            e.preventDefault();
+            var email = f.email.value.trim(); if(!email || (f._honey && f._honey.value)) return;
+            var btn = f.querySelector('button'); if(btn){ btn.disabled = true; btn.textContent = 'Adding…'; }
+            var kf = new FormData(); kf.append('email_address', email); kf.append('fields[source]', 'Home page');
+            var a = fetch('https://app.kit.com/forms/10301401/subscriptions', {method:'POST', mode:'no-cors', body:kf}).catch(function(){});
+            var b = fetch('https://formsubmit.co/ajax/35e7b084d58a1f1bed90a5f7efac6581', {method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'},
+              body:JSON.stringify({email:email, source:'Home page', _subject:'New SE Engineer Shorts signup', _template:'table', _captcha:'false'})}).catch(function(){});
+            Promise.race([Promise.all([a, b]), new Promise(function(r){ setTimeout(r, 2500); })]).then(function(){
+              f.hidden = true; f.style.display = 'none'; var t = document.getElementById('signup-thanks'); if(t) t.hidden = false;
+            });
+          });
+        })();
+        </script>
         <small>Use a personal address if your work email filters newsletters.</small>
       </div>
     </div>

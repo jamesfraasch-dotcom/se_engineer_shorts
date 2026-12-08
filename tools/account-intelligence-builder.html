@@ -572,7 +572,9 @@ $('copy').addEventListener('click', e => copy(e.currentTarget));
 $('copy-m').addEventListener('click', e => copy(e.currentTarget));
 
 /* ---------- Email gate ---------- */
-var GATE_KEY = 'sees.access.v1', FORM_URL = 'https://formsubmit.co/ajax/35e7b084d58a1f1bed90a5f7efac6581';
+var GATE_KEY = 'sees.access.v1',
+    KIT_URL = 'https://app.kit.com/forms/10301420/subscriptions',            /* Kit form for the free tools */
+    FORM_URL = 'https://formsubmit.co/ajax/35e7b084d58a1f1bed90a5f7efac6581'; /* backup copy to James's inbox */
 function hasAccess(){ try{ return !!localStorage.getItem(GATE_KEY); }catch(e){ return false; } }
 function unlock(email){ try{ localStorage.setItem(GATE_KEY, JSON.stringify({email:email, at:new Date().toISOString()})); }catch(e){} document.body.classList.remove('locked'); fitAll(); }
 if(hasAccess()) document.body.classList.remove('locked');
@@ -583,11 +585,15 @@ $('gate-form').addEventListener('submit', function(e){
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){ err.textContent = 'Please enter a valid email address.'; f.email.focus(); return; }
   err.textContent = ''; btn.disabled = true; btn.textContent = 'Opening…';
   var done = function(){ unlock(email); var s = document.querySelector('.sentence input'); if(s) s.focus(); };
-  try{
-    fetch(FORM_URL, {method:'POST', headers:{'Content-Type':'application/json', 'Accept':'application/json'},
-      body:JSON.stringify({email:email, source:'Customer Account Intelligence Builder', _subject:'New builder signup', _template:'table', _captcha:'false'})})
-      .then(done, done);
-  }catch(x){ done(); }
+  var SOURCE = 'Account Intelligence Builder', sent = [];
+  /* 1. Kit: the email list. A cross-site form post, so the reply can't be read; Kit still records it. */
+  try{ var kf = new FormData(); kf.append('email_address', email); kf.append('fields[source]', SOURCE);
+    sent.push(fetch(KIT_URL, {method:'POST', mode:'no-cors', body:kf}).catch(function(){})); }catch(x){}
+  /* 2. FormSubmit: a backup copy to James's inbox, so no signup is lost if Kit is down. */
+  try{ sent.push(fetch(FORM_URL, {method:'POST', headers:{'Content-Type':'application/json', 'Accept':'application/json'},
+      body:JSON.stringify({email:email, source:SOURCE, _subject:'New builder signup', _template:'table', _captcha:'false'})}).catch(function(){})); }catch(x){}
+  /* Open the tool as soon as both have gone, or after 2.5 seconds at most. */
+  Promise.race([Promise.all(sent), new Promise(function(r){ setTimeout(r, 2500); })]).then(done, done);
 });
 
 state = load();
