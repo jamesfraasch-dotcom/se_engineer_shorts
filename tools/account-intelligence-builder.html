@@ -126,6 +126,18 @@ pre#output{margin:0;padding:14px;border-top:1px solid rgba(255,255,255,.08);font
 .foot{background:var(--hero);color:rgba(255,255,255,.6);font-size:12.5px;text-align:center;padding:22px 0}
 .foot b{color:#fff;font-weight:600}
 .mobile-copy{display:none}
+/* Email gate: the tool opens once a visitor leaves an email. Remembered in this browser. */
+.gate{display:none;max-width:560px;margin:0 auto;background:var(--white);border:1px solid var(--line);border-top:4px solid var(--teal);border-radius:6px;padding:28px 30px;text-align:center}
+body.locked .gate{display:block}
+body.locked .tool .grid,body.locked .example,body.locked .mobile-copy{display:none!important}
+.gate h2{font:600 22px/1.25 var(--display);margin-bottom:6px}
+.gate p{color:var(--muted);font-size:14px;margin-bottom:16px}
+.gate form{display:flex;gap:8px;flex-wrap:wrap}
+.gate input[type=email]{flex:1;min-width:220px;border:1px solid var(--line);border-radius:4px;padding:11px 12px;font-size:15px}
+.gate input[type=email]:focus{border-color:var(--teal)}
+.gate .btn{padding:11px 18px;font-size:14px}
+.gate small{display:block;margin-top:12px;font-size:12px;color:var(--muted)}
+.gate .err{color:#B42318;font-size:13px;font-weight:600;margin-top:8px;min-height:1em}
 @media (max-width:980px){
   .grid{grid-template-columns:1fr}
   .out{position:static}
@@ -145,7 +157,7 @@ pre#output{margin:0;padding:14px;border-top:1px solid rgba(255,255,255,.08);font
 }
 </style>
 </head>
-<body data-mode="customer">
+<body data-mode="customer" class="locked">
 
 <header class="nav">
   <div class="wrap">
@@ -192,6 +204,19 @@ pre#output{margin:0;padding:14px;border-top:1px solid rgba(255,255,255,.08);font
 
 <section class="tool">
   <div class="wrap">
+    <div class="gate" id="gate">
+      <h2>Enter your email to use the builder free</h2>
+      <p>The builder opens straight away. You'll also get one short email when a new SE tool ships. No spam, unsubscribe any time.</p>
+      <!-- FormSubmit relays the address to James (alias, so his address stays private). -->
+      <form id="gate-form" novalidate>
+        <label for="gate-email" style="position:absolute;left:-9999px">Email</label>
+        <input id="gate-email" name="email" type="email" placeholder="you@company.com" autocomplete="email" required>
+        <input type="text" name="_honey" tabindex="-1" autocomplete="off" style="display:none" aria-hidden="true">
+        <button class="btn primary" type="submit" id="gate-btn">Open the builder</button>
+      </form>
+      <div class="err" id="gate-err" role="alert"></div>
+      <small>Use a personal address if your work email filters newsletters. Nothing you type into the builder is sent anywhere.</small>
+    </div>
     <div class="example" id="example">
       <span><b>Example loaded.</b> Brightline and Harborview are made up so you can see a finished prompt.</span>
       <button class="btn primary" id="start-own">Start with my own</button>
@@ -545,6 +570,25 @@ function copy(btn){
 }
 $('copy').addEventListener('click', e => copy(e.currentTarget));
 $('copy-m').addEventListener('click', e => copy(e.currentTarget));
+
+/* ---------- Email gate ---------- */
+var GATE_KEY = 'sees.access.v1', FORM_URL = 'https://formsubmit.co/ajax/35e7b084d58a1f1bed90a5f7efac6581';
+function hasAccess(){ try{ return !!localStorage.getItem(GATE_KEY); }catch(e){ return false; } }
+function unlock(email){ try{ localStorage.setItem(GATE_KEY, JSON.stringify({email:email, at:new Date().toISOString()})); }catch(e){} document.body.classList.remove('locked'); fitAll(); }
+if(hasAccess()) document.body.classList.remove('locked');
+$('gate-form').addEventListener('submit', function(e){
+  e.preventDefault();
+  var f = e.currentTarget, email = f.email.value.trim(), err = $('gate-err'), btn = $('gate-btn');
+  if(f._honey.value) return;
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){ err.textContent = 'Please enter a valid email address.'; f.email.focus(); return; }
+  err.textContent = ''; btn.disabled = true; btn.textContent = 'Opening…';
+  var done = function(){ unlock(email); var s = document.querySelector('.sentence input'); if(s) s.focus(); };
+  try{
+    fetch(FORM_URL, {method:'POST', headers:{'Content-Type':'application/json', 'Accept':'application/json'},
+      body:JSON.stringify({email:email, source:'Customer Account Intelligence Builder', _subject:'New builder signup', _template:'table', _captcha:'false'})})
+      .then(done, done);
+  }catch(x){ done(); }
+});
 
 state = load();
 renderAll();
